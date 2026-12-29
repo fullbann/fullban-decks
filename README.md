@@ -1,10 +1,12 @@
 # Fullban Decks for the MPC Live III: test version
 
-**[Download 1.1 test 1](https://github.com/fullbann/fullban-decks/raw/live-3-test/Fullban-Decks-1.1-test-1-Live-3.zip)** (MPC Live III on MPC OS 3.11)
+**[Download 1.1 test 3](https://github.com/fullbann/fullban-decks/raw/live-3-test/Fullban-Decks-1.1-test-3-Live-3.zip)** (MPC Live III on MPC OS 3.11)
 
 > **This is a test version.** It has only run on a pretend Live III, never a real one. Save your work and back up anything you care about first.
 
 `READ ME FIRST.txt` in the download says how to put it on, what to check and how to take it off. When you close Decks it writes a file called `SEND THIS.txt` in its folder. Please send that back with what worked and what didn't. It says what your MPC is and what Decks did, without song names.
+
+**Already have test 1?** Please use test 3 instead. It fixes the FILTER click and some faults with stems when memory or drive space runs out. Copy both folders over the old ones, tap the tile, then switch off and on.
 
 ![What every button does on the MPC Live III](controls.png)
 
