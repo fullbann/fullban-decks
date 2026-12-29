@@ -1493,6 +1493,6 @@ int main(int argc, char **argv) {
         wav_header(f, done); fclose(f); printf("rendered %ld frames, vu %.2f\n", done, vu_l); return 0; }
 
     const char *app = (argc > 1 && argv[1][0] != '-') ? argv[1] : "decks";
-    L("Fullban Decks 1.0.2%s", "");
+    L("Fullban Decks 1.0.3%s", "");
     return u_run();
 }

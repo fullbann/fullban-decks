@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fullban Decks. Opens over the MPC, which stays open. NEVER restarts the MPC. The add-in is loaded by the MPC itself at every start, by the
 # device script "Fullban Decks" (this tile puts it in place if it is missing or older). Made by Fullban - built with Claude
-D="${AZ0X_SCRIPT_SRCDIR:-$(pwd)}"; H=/data/fullban-decks; R=/run/fullban-decks; LOCK=/tmp/fullban-decks.lock; V="${D%/Launchers/*}/Devices/Fullban Decks"
+D="${AZ0X_SCRIPT_SRCDIR:-$(pwd)}"; H=/data/fullban-decks; R=/run/fullban-decks; LOCK=/tmp/fullban-decks.lock; V="/nvme/MPC Documents/Devices/Fullban Decks"
 [ "$(uname -m)" = aarch64 ] && [ "$(hostname)" = mpc-xl ] || exit 1
 log() { echo "$(date '+%H:%M:%S') $*" >> "$D/launch.log"; }
 born() { cut -d')' -f2- "/proc/$1/stat" 2>/dev/null | cut -d' ' -f21; }   # when a program started: a number that is used again later is not the same program

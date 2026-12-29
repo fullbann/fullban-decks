@@ -4,7 +4,7 @@ Two decks and a mixer for the **Akai MPC XL**, with stems. It opens over the MPC
 
 ![Fullban Decks](pictures/decks.jpg)
 
-**[Download Fullban Decks 1.0.2](https://github.com/fullbann/fullban-decks/raw/main/download/Fullban-Decks-1.0.2-MPC-XL.zip)** (MPC XL only)
+**[Download Fullban Decks 1.0.3](https://github.com/fullbann/fullban-decks/raw/main/download/Fullban-Decks-1.0.3-MPC-XL.zip)** (MPC XL only)
 
 ## What it does
 
@@ -15,6 +15,10 @@ Two decks and a mixer for the **Akai MPC XL**, with stems. It opens over the MPC
 - Hold **SHIFT** for a picture of what every button does
 
 ![What every button does](pictures/buttons.png)
+
+## New in 1.0.3
+
+- Works wherever the tile is installed, and comes with an uninstaller. Nothing else has changed since 1.0.2.
 
 ## New in 1.0.2
 
