@@ -23,7 +23,7 @@ Two decks and a mixer for the **Akai MPC XL**, with stems. It opens over the MPC
 - If Decks can't load fully when the MPC starts, it takes itself out and leaves the MPC as it was.
 - The tile's name says more about what is wrong if an install doesn't work.
 
-**Updating from 1.0:** copy both folders over the old ones, tap the tile, then switch off and on.
+**Updating from 1.0:** save your project, copy only the `Launchers` folder over the old one, tap the tile once, then switch off and on. The tile puts the rest in place.
 
 ## What you need
 
