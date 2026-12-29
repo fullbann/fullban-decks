@@ -12,7 +12,7 @@ extern long m_pw(void *, const void *, unsigned long) __attribute__((alias("snd_
 #define LT_JUMP 7
 #endif
 static const struct { const char *name; void *mine; void **next; int need; } LT[5] = { { "ioctl", (void *)m_ioctl, (void **)&r_ioctl, 1 }, { "snd_rawmidi_read", (void *)m_rd, (void **)&r_rd, 1 }, { "snd_rawmidi_write", (void *)m_wr, (void **)&r_wr, 1 }, { "snd_pcm_writei", (void *)m_pw, (void **)&r_pw, 1 }, { "snd_pcm_readi", (void *)m_pr, (void **)&r_pr, 1 } };
-static struct { void **at; int k; uintptr_t ro, roe; } lt_s[64]; static int lt_n, lt_full;
+static struct { void **at; int k, done; uintptr_t ro, roe; } lt_s[64]; static int lt_n, lt_full;
 static int late_is(void) { return dlsym(RTLD_DEFAULT, "snd_rawmidi_write") != (void *)m_wr; }   /* preloaded = everybody finds ours first */
 static int lt_obj(struct dl_phdr_info *i, size_t z, void *x) { (void)z; int *seen = x, first = !(*seen)++; const char *nm = i->dlpi_name ? i->dlpi_name : "", *b = strrchr(nm, '/'); b = b ? b + 1 : nm;
     int drm = !strncmp(b, "libdrm.so", 9); if (!first && !drm) return 0;   /* the program itself (always first), and libdrm for the screen */
@@ -31,7 +31,11 @@ static int lt_obj(struct dl_phdr_info *i, size_t z, void *x) { (void)z; int *see
 static int late_plan(void) { int seen = 0; dl_iterate_phdr(lt_obj, &seen); if (lt_full) { lg("late: too many places, nothing touched"); return 0; }
     for (int k = 0; k < 5; k++) { int have = 0; for (int i = 0; i < lt_n; i++) have |= lt_s[i].k == k; if (LT[k].need && (!have || !*LT[k].next)) { lg("late: %s not found in the MPC, nothing touched", LT[k].name); return 0; } }
     return 1; }
-static void late_in(void) { long pg = sysconf(_SC_PAGESIZE); int bad = 0;
-    for (int i = 0; i < lt_n; i++) { uintptr_t a = (uintptr_t)lt_s[i].at, p = a & ~(uintptr_t)(pg - 1); int ro = a >= lt_s[i].ro && a < (lt_s[i].roe & ~(uintptr_t)(pg - 1)); if (ro && mprotect((void *)p, pg, PROT_READ | PROT_WRITE)) { bad++; continue; }
-        __atomic_store_n(lt_s[i].at, LT[lt_s[i].k].mine, __ATOMIC_RELEASE); if (ro) mprotect((void *)p, pg, PROT_READ); }
-    lg("late: %d places in, %d not", lt_n - bad, bad); }
+static int late_in(void) {   /* 1 = every place is ours. One that will not go in: all of them are put back and the MPC is as it was */
+    long pg = sysconf(_SC_PAGESIZE); int bad = 0; const char *tb = getenv("FULLBAN_DECKS_TESTBAD"); int tn = tb ? atoi(tb) : -1;
+    for (int i = 0; i < lt_n; i++) { uintptr_t a = (uintptr_t)lt_s[i].at, p = a & ~(uintptr_t)(pg - 1); int ro = a >= lt_s[i].ro && a < (lt_s[i].roe & ~(uintptr_t)(pg - 1)); if (i == tn || (ro && mprotect((void *)p, pg, PROT_READ | PROT_WRITE))) { bad++; continue; }
+        __atomic_store_n(lt_s[i].at, LT[lt_s[i].k].mine, __ATOMIC_RELEASE); lt_s[i].done = 1; if (ro) mprotect((void *)p, pg, PROT_READ); }
+    lg("late: %d places in, %d not", lt_n - bad, bad); if (!bad) return 1;
+    for (int i = 0; i < lt_n; i++) if (lt_s[i].done) { uintptr_t a = (uintptr_t)lt_s[i].at, p = a & ~(uintptr_t)(pg - 1); int ro = a >= lt_s[i].ro && a < (lt_s[i].roe & ~(uintptr_t)(pg - 1)); if (ro && mprotect((void *)p, pg, PROT_READ | PROT_WRITE)) continue;
+        void *me = LT[lt_s[i].k].mine; __atomic_compare_exchange_n(lt_s[i].at, &me, *LT[lt_s[i].k].next, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE); if (ro) mprotect((void *)p, pg, PROT_READ); }
+    lg("late: put back as it was"); return 0; }

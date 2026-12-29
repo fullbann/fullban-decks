@@ -175,9 +175,13 @@ EXPORT long snd_pcm_readi(void *h, void *buf, unsigned long n) {
 /* =============================================================== life */
 #define FD_TRY "/data/fullban-decks/loading"   /* safety catch: if the MPC goes down three times in a row within 20 s of loading us, we stay out until the Decks tile is tapped */
 static int try_n(void) { int n = 0; FILE *f = fopen(FD_TRY, "r"); if (f) { if (fscanf(f, "%d", &n) != 1) n = 0; fclose(f); } return n; }
-static void try_set(int n) { mkdir("/data/fullban-decks", 0755); FILE *f = fopen(FD_TRY, "w"); if (f) { fprintf(f, "%d\n", n); fflush(f); fsync(fileno(f)); fclose(f); } }
+static int try_mine = -1;   /* the count from before this start: goes back when we did not start, or when the MPC was simply closed. A real crash never gets that far */
+static void try_set(int n) { if (n <= 0) { unlink(FD_TRY); return; } mkdir("/data/fullban-decks", 0755); FILE *f = fopen(FD_TRY ".new", "w"); if (!f) { lg("could not write the crash counter"); return; }
+    int ok = fprintf(f, "%d\n", n) > 0 && !fflush(f) && !fsync(fileno(f)); if (fclose(f)) ok = 0; if (!ok || rename(FD_TRY ".new", FD_TRY)) { unlink(FD_TRY ".new"); lg("could not write the crash counter"); } }
+__attribute__((destructor)) static void closed(void) { if (try_mine >= 0) { try_set(try_mine); try_mine = -1; } }
+static void no_start(const char *why) { closed(); lg("Decks is NOT in the MPC (pid %d): %s", (int)getpid(), why); }
 static void *main_thread(void *x) { (void)x; int was = 0; long long t0 = now_ms(); int safe = 0;
-    for (;;) { if (!safe && now_ms() - t0 > 20000) { safe = 1; unlink(FD_TRY); int c = 0, b = 0; for (int i = 0; i < 80; i++) c += k_colk[i]; for (int i = 0; i < 128; i++) b += k_btk[0][i]; lg("20 s in, all well. Lights known: %d pads and strip, %d buttons, knob screens %x", c, b, k_olk); }
+    for (;;) { if (!safe && now_ms() - t0 > 20000) { safe = 1; try_mine = -1; unlink(FD_TRY); int c = 0, b = 0; for (int i = 0; i < 80; i++) c += k_colk[i]; for (int i = 0; i < 128; i++) b += k_btk[0][i]; lg("20 s in, all well. Lights known: %d pads and strip, %d buttons, knob screens %x", c, b, k_olk); }
         int on = app_open(); if (on != was) { was = on; lg(on ? "Decks open" : "Decks closed"); } g_on = on; if (!g_dead) lights(); usleep(on ? 4000 : 25000); }
     return NULL; }
 __attribute__((constructor)) static void start(void) {
@@ -186,6 +190,8 @@ __attribute__((constructor)) static void start(void) {
     S = mmap(0, sizeof(fd_shm), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0); close(fd); if (S == MAP_FAILED) { S = 0; return; }
     if (S->magic == FD_MAGIC && S->mpc_pid == (uint32_t)getpid()) { lg("in the MPC already, second copy does nothing"); munmap((void *)S, sizeof(fd_shm)); S = 0; return; }
     int tn = try_n(); if (tn >= 3) { lg("the MPC went down three times with Decks: staying out until the tile is tapped"); munmap((void *)S, sizeof(fd_shm)); S = 0; return; }
-    int late = late_is(); if (late && !late_plan()) { munmap((void *)S, sizeof(fd_shm)); S = 0; return; } memset((void *)S, 0, offsetof(fd_shm, snd)); memset((void *)S->vu, 0, 20); memset((void *)S->padt, 0, 48); S->mpc_pid = getpid(); if (!late) { NEXT(r_ioctl, "ioctl"); NEXT(r_wr, "snd_rawmidi_write"); }
-    try_set(tn + 1); pthread_t t; if (pthread_create(&t, 0, main_thread, 0)) return; pthread_detach(t); split_start(); g_dead = 0; __atomic_store_n(&S->magic, FD_MAGIC, __ATOMIC_RELEASE); if (late) late_in(); lg("Fullban Decks add-in 1.0 in the MPC (pid %d%s)", (int)getpid(), late ? ", no restart" : ""); }
+    int late = late_is(); if (late && !late_plan()) { no_start("this MPC version is not known"); munmap((void *)S, sizeof(fd_shm)); S = 0; return; } memset((void *)S, 0, offsetof(fd_shm, snd)); memset((void *)S->vu, 0, 20); memset((void *)S->padt, 0, 48); S->mpc_pid = getpid(); if (!late) { NEXT(r_ioctl, "ioctl"); NEXT(r_wr, "snd_rawmidi_write"); }
+    try_mine = tn; try_set(tn + 1); S->mpc_pid = 0;   /* our calls only pass things on (g_dead) until every step has worked, and only then does the tile see us */
+    if (late && !late_in()) { no_start("not every place in the MPC could be reached"); return; }
+    pthread_t t; if (pthread_create(&t, 0, main_thread, 0)) { no_start("no thread"); return; } pthread_detach(t); split_start(); S->mpc_pid = getpid(); g_dead = 0; __atomic_store_n(&S->magic, FD_MAGIC, __ATOMIC_RELEASE); lg("Fullban Decks add-in 1.0.1 in the MPC (pid %d%s)", (int)getpid(), late ? ", no restart" : ""); }
 EXPORT int fullban_decks_start(void *L) { (void)L; return 0; }   /* what the device script asks for: loading the file did the work */

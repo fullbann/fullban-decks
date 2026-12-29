@@ -4,7 +4,7 @@ Two decks and a mixer for the **Akai MPC XL**, with stems. It opens over the MPC
 
 ![Fullban Decks](pictures/decks.jpg)
 
-**[Download Fullban Decks 1.0](https://github.com/fullbann/fullban-decks/raw/main/download/Fullban-Decks-1.0-MPC-XL.zip)** (MPC XL only)
+**[Download Fullban Decks 1.0.2](https://github.com/fullbann/fullban-decks/raw/main/download/Fullban-Decks-1.0.2-MPC-XL.zip)** (MPC XL only)
 
 ## What it does
 
@@ -15,6 +15,15 @@ Two decks and a mixer for the **Akai MPC XL**, with stems. It opens over the MPC
 - Hold **SHIFT** for a picture of what every button does
 
 ![What every button does](pictures/buttons.png)
+
+## New in 1.0.2
+
+- FILTER no longer clicks when you turn it past the centre.
+- If memory or drive space runs out while stems are being split, Decks says so and leaves no half-made stems behind. Before, a stem could go missing without a word, and running out of memory could take the MPC down.
+- If Decks can't load fully when the MPC starts, it takes itself out and leaves the MPC as it was.
+- The tile's name says more about what is wrong if an install doesn't work.
+
+**Updating from 1.0:** copy both folders over the old ones, tap the tile, then switch off and on.
 
 ## What you need
 
@@ -50,7 +59,7 @@ Put WAV or MP3 songs in a folder called `Fullban Decks` at the top of your SD ca
 ## Good to know
 
 - It loads a native library into the MPC program each time the MPC starts. That library runs with root's rights and does nothing until you open Decks.
-- If the MPC goes down three times in a row just after loading it, it stays out until you tap the tile.
+- If the MPC goes down three times in a row just after loading it, it stays out. The tile then says "Decks: XL off + on, then tap". Tap it once, switch off and on, and it tries again.
 - Stems need MPC functions that Decks looks for by their shape. If an MPC update changes them, stems switch off and the rest carries on.
 - It is fan-made. It is not made, checked or supported by Akai or inMusic. Use it at your own risk.
 

@@ -365,7 +365,7 @@ static void stems_build(stems_t *s, const int16_t *mix, long frames, unsigned sr
     memset(s, 0, sizeof *s); s->blk = sr / 400.0; s->nenv = (long)(frames / s->blk) + 1; s->env[4] = env_make(mix, frames, s->blk, s->nenv);
     char b[300], f[900]; stem_base(path, b, sizeof b); s->done = frames; s->frames = frames; snprintf(s->dir, sizeof s->dir, "%s/%s", STEMDIR, b);
     { char st[24] = ""; long dn = 0, tt = 0; int have_state = split_state(s->dir, st, sizeof st, &dn, &tt, NULL, 0);   /* 1.42: ask the MPC unless a finished split is there */
-      int finished = have_state ? !strcmp(st, "done") : stems_count(path) == 4;
+      int finished = stems_count(path) == 4; (void)have_state;
       if (!finished && !access(DS_REQ "/ready", F_OK)) {
         for (int i = 0; i < 4; i++) { snprintf(f, sizeof f, "%s/%s.wav", s->dir, STEMFILE[i]); unlink(f); } snprintf(f, sizeof f, "%s/.split", s->dir); unlink(f);
         for (int i = 0; i < 4; i++) { s->pcm[i] = calloc((size_t)frames * 2, sizeof(int16_t)); s->env[i] = calloc((size_t)s->nenv * 2, sizeof(float)); }
@@ -475,15 +475,17 @@ static void bq_set(bq *f, int type, double fc, double q, double db) {   /* RBJ: 
 }
 static inline double bq_run(bq *f, int c, double x) { double y = f->b0 * x + f->z1[c]; f->z1[c] = f->b1 * x - f->a1 * y + f->z2[c]; f->z2[c] = f->b2 * x - f->a2 * y; return y; }
 static double dcx[2][2], dcy_in[2][2];
-static bq eq[2][3], flt[2]; static double eq_k[2][5] = { { -99 }, { -99 } }; static int flt_on[2];
+static bq eq[2][3], flt_l[2], flt_h[2]; static double flt_v[2], flt_wl[2], flt_wh[2], flt_set[2] = { 9, 9 }; static double eq_k[2][5] = { { -99 }, { -99 } };
 static double eqdb(double v) { return v >= 0.5 ? (v - 0.5) * 12 : (v < 0.02 ? -60 : (v - 0.5) * 52); }   /* knob 0..1 -> -26 (kill) .. +6 dB */
 static void eq_update(int c) {
     double k[5] = { m_hi[c], m_mid[c], m_low[c], m_filt[c], 0 };
     if (!memcmp(k, eq_k[c], sizeof k)) return; memcpy(eq_k[c], k, sizeof k);
     bq_set(&eq[c][0], 2, 3200, 0.7, eqdb(m_hi[c])); bq_set(&eq[c][1], 1, 1000, 0.7, eqdb(m_mid[c])); bq_set(&eq[c][2], 0, 220, 0.7, eqdb(m_low[c]));
-    double v = m_filt[c] - 0.5; flt_on[c] = fabs(v) > 0.02;
-    if (v < 0) bq_set(&flt[c], 3, 20000 * pow(200 / 20000.0, -v * 2), 0.9, 0); else if (v > 0) bq_set(&flt[c], 4, 20 * pow(6000 / 20.0, v * 2), 0.9, 0);
 }
+static void flt_move(int c) {   /* every 32 samples: nearer to the knob */
+    double t = m_filt[c] - 0.5, v = flt_v[c]; v += (t - v) * 0.04; if (fabs(t - v) < 1e-5) v = t; flt_v[c] = v; if (v == flt_set[c]) return; flt_set[c] = v;
+    bq_set(&flt_l[c], 3, 20000 * pow(200 / 20000.0, v < 0 ? -v * 2 : 0), 0.9, 0); bq_set(&flt_h[c], 4, 20 * pow(6000 / 20.0, v > 0 ? v * 2 : 0), 0.9, 0); }
+static inline double flt_run(int c, int ch, double x) { double a = bq_run(&flt_l[c], ch, x) - x, b = bq_run(&flt_h[c], ch, x) - x; return x + flt_wl[c] * a + flt_wh[c] * b; }
 static inline double samp(const int16_t *p, long n, double pos, int c) {   /* cubic hermite */
     long i = (long)floor(pos); double t = pos - i; double y[4];
     for (int k = 0; k < 4; k++) { long j = i - 1 + k; y[k] = (j < 0 || j >= n) ? 0 : p[j * 2 + c] / 32768.0; }
@@ -557,7 +559,8 @@ static void mix_block(float *out, float *fxo, int n) {
             { double was = d->pos; d->pos += d->vel * d->sr / (double)SR; if (d->loop && !d->touch && was < d->lb && d->pos >= d->lb) d->pos -= d->lb - d->la; } if (d->pos < 0) d->pos = 0; if (d->pos > d->frames) { d->pos = d->frames; }
             l *= tgain[c]; r *= tgain[c];
             for (int k = 0; k < 3; k++) { l = bq_run(&eq[c][k], 0, l); r = bq_run(&eq[c][k], 1, r); }
-            if (flt_on[c]) { l = bq_run(&flt[c], 0, l); r = bq_run(&flt[c], 1, r); }
+            if (!(i & 31)) flt_move(c); { double *w = &flt_wl[c], t = flt_v[c] < -0.02; *w += (t - *w) * 0.002; if (fabs(*w - t) < 1e-5) *w = t; w = &flt_wh[c]; t = flt_v[c] > 0.02; *w += (t - *w) * 0.002; if (fabs(*w - t) < 1e-5) *w = t; }
+            l = flt_run(c, 0, l); r = flt_run(c, 1, r);
             double fg = fgain[c] * (c ? xb : xa) * 1.41421;
             { float a_ = fabs(l) * fg, b_ = fabs(r) * fg; if (a_ > mp[2 + c * 2]) mp[2 + c * 2] = a_; if (b_ > mp[3 + c * 2]) mp[3 + c * 2] = b_; }
             L += l * fg; R += r * fg; FL += l * fg * fxg[c]; FR += r * fg * fxg[c]; }
@@ -1490,6 +1493,6 @@ int main(int argc, char **argv) {
         wav_header(f, done); fclose(f); printf("rendered %ld frames, vu %.2f\n", done, vu_l); return 0; }
 
     const char *app = (argc > 1 && argv[1][0] != '-') ? argv[1] : "decks";
-    L("Fullban Decks 1.0%s", "");
+    L("Fullban Decks 1.0.2%s", "");
     return u_run();
 }
