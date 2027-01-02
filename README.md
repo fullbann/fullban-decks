@@ -8,6 +8,10 @@ The same download also works on the MPC XL.
 
 ![Fullban Decks 1.2 on the MPC Live III](live-3-decks.png)
 
+**What every button does.** Hold SHIFT in Decks to see this on the screen.
+
+![What every button does on the MPC Live III](controls.png)
+
 ## New in 1.2
 
 The 1.2 features are by **Pelvinsjamz**: the Live III version, the effects, the moving tonearm, the set and more.
